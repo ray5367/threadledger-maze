@@ -49,7 +49,9 @@ counts every deed you do, across runs.
 - `WASD` / arrow keys — walk the maze
 - Mouse click — thread a path to that cell
 - `1`–`6` on the title screen — choose a mode; `Enter` begins
-- `C` — codex · `R` — instant restart · `M` — mute · `Esc` — title
+- `C` — codex · `R` — instant restart · `M` — mute
+- `P` / `Esc` — pause: clock and wardens freeze under a ledger summary
+  (score, streak, medals, deeds); `P` / `Esc` resumes, `Q` returns to title
 
 ## Run it
 

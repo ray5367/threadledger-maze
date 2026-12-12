@@ -23,7 +23,7 @@ const status = document.getElementById('status');
 const params = new URLSearchParams(location.search);
 const rng = makeRng('threadledger-live');
 
-let state = { screen: 'title', modeIndex: 0, ledger: loadLedger(), run: null, returnTo: 'title', frozen: false };
+let state = { screen: 'title', modeIndex: 0, ledger: loadLedger(), run: null, returnTo: 'title', frozen: false, paused: false };
 let clearBanner = null;
 let lastTickSecond = -1;
 
@@ -37,6 +37,7 @@ function beginRun() {
   state.run = createRun(mode.id, seed, state.ledger);
   startLevel(state.run, 1);
   state.screen = 'play';
+  state.paused = false;
   clearBanner = null;
   startAmbient();
   announce(`Maze 1, ${state.run.lv.realm.name}. Find the exit.`);
@@ -93,14 +94,22 @@ function die(cause) {
   if (result === 'over') finishRun();
   else announce(`${cause}. ${run.lives} lives left.`);
 }
-function move(dx, dy) {
+// Pause freezes the clock, wardens and input but keeps the maze visible
+// under a ledger summary — the thread waits, it does not forget.
+function togglePause() {
   if (state.screen !== 'play' || clearBanner) return;
+  state.paused = !state.paused;
+  sfx.ui();
+  announce(state.paused ? 'Paused. Press P or Esc to resume.' : 'Resumed.');
+}
+function move(dx, dy) {
+  if (state.screen !== 'play' || clearBanner || state.paused) return;
   state.run.lv.clickPath = [];
   handleStepEvent(stepPlayer(state.run, dx, dy));
 }
 function clickToPath(clientX, clientY) {
   const run = state.run;
-  if (!run || state.screen !== 'play') return;
+  if (!run || state.screen !== 'play' || state.paused) return;
   const rect = canvas.getBoundingClientRect();
   const x = (clientX - rect.left) * (W / rect.width);
   const y = (clientY - rect.top) * (H / rect.height);
@@ -134,13 +143,17 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   // play
-  if (key === 'w' || key === 'arrowup') move(0, -1);
+  if (key === 'p' || key === 'escape') togglePause();
+  else if (state.paused) {
+    if (key === 'q') { state.paused = false; state.screen = 'title'; }
+    else if (key === 'r') beginRun();
+  }
+  else if (key === 'w' || key === 'arrowup') move(0, -1);
   else if (key === 's' || key === 'arrowdown') move(0, 1);
   else if (key === 'a' || key === 'arrowleft') move(-1, 0);
   else if (key === 'd' || key === 'arrowright') move(1, 0);
   else if (key === 'r') beginRun();
   else if (key === 'c') { state.returnTo = 'play'; state.screen = 'codex'; }
-  else if (key === 'escape') state.screen = 'title';
 });
 canvas.addEventListener('pointerdown', (e) => {
   if (state.screen === 'title') {
@@ -159,7 +172,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
 let clickTimer = 0;
 function update(dt, now) {
-  if (state.screen !== 'play' || state.frozen) return;
+  if (state.screen !== 'play' || state.frozen || state.paused) return;
   const run = state.run, lv = run.lv;
   if (clearBanner) {
     if (now >= clearBanner.until) {
@@ -207,6 +220,25 @@ function draw(now) {
         MAZE_BOX.x + 350, 316, 16, PARCHMENT, 'center');
       text(ctx, 'the ledger turns the page…', MAZE_BOX.x + 350, 340, 13, PARCHMENT, 'center');
     }
+    if (state.paused) {
+      const run = state.run, ledger = state.ledger;
+      ctx.fillStyle = 'rgba(5,7,18,0.72)';
+      ctx.fillRect(0, 0, W, H);
+      panel(ctx, MAZE_BOX.x + 110, 168, 480, 264);
+      text(ctx, 'PAUSED — THE THREAD WAITS', MAZE_BOX.x + 350, 196, 26, GOLD, 'center', 700);
+      text(ctx, `maze ${run.level} of 120 · ${run.lv.realm.name} · lives ${run.lives}`,
+        MAZE_BOX.x + 350, 232, 16, PARCHMENT, 'center');
+      text(ctx, `score ${run.score.toLocaleString('en-US')} · best streak ${run.bestStreak} · best ×${run.bestMultiplier}`,
+        MAZE_BOX.x + 350, 262, 16, PARCHMENT, 'center');
+      text(ctx, `mazes cleared ${run.mazesCleared} · wardens banished ${run.banishes}`,
+        MAZE_BOX.x + 350, 292, 16, PARCHMENT, 'center');
+      text(ctx, `ledger: ${ledger.deeds} deeds · ${ledger.medals.length} of 48 medals · best score ${ledger.bestScore.toLocaleString('en-US')}`,
+        MAZE_BOX.x + 350, 322, 15, PARCHMENT, 'center');
+      text(ctx, 'P / Esc resume · R restart run · Q back to title',
+        MAZE_BOX.x + 350, 362, 15, GOLD, 'center', 700);
+      text(ctx, 'new ground pays. backtracking costs. the thread remembers.',
+        MAZE_BOX.x + 350, 394, 13, PARCHMENT, 'center');
+    }
   }
   scaleBar(ctx);
 }
@@ -228,6 +260,6 @@ if (shot) {
 // Exposed for headless play-tests: drive the real game, read real state.
 window.__threadledger = {
   get state() { return state; },
-  beginRun, move,
+  beginRun, move, togglePause,
   setMode(i) { state.modeIndex = i; },
 };
