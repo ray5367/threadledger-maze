@@ -77,7 +77,10 @@ serve.ts                local preview server
 game/index.html         the page (canvas + screen-reader status line)
 game/src/content/       realms, relics, wardens, medals, modes, scope line
 game/src/sim/           maze carvers, pathfinding, run state, warden brains
-game/src/render/        ink kit, maze painter, HUD + filling map
+game/src/render/        painted labyrinth (procedural canvas art: the
+                        threadkeeper, six warden figures in four tiers,
+                        relic badges, gates, seals, maze vista), ink kit,
+                        maze painter, HUD + filling map
 game/src/ui/            title, codex and results screens
 game/src/feel/          nearest-threat ETA
 game/src/audio/         WebAudio synth engine
